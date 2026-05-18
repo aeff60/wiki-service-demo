@@ -13,7 +13,6 @@ import com.example.wiki_service.dto.ErrorResponse;
 @RestControllerAdvice
 public class GlobalExceptionHandler {
 
-    // จัดการ: ส่ง body มาไม่ถูก validation (เช่น title ว่าง)
     @ExceptionHandler(MethodArgumentNotValidException.class)
     public ResponseEntity<ErrorResponse> handleValidationError(MethodArgumentNotValidException ex) {
         List<String> errors = ex.getBindingResult()
@@ -23,20 +22,30 @@ public class GlobalExceptionHandler {
                 .toList();
 
         ErrorResponse response = new ErrorResponse(400, "ข้อมูลไม่ถูกต้อง", errors);
-        return ResponseEntity.badRequest().body(response); // 400
+        return ResponseEntity.badRequest().body(response);
     }
 
-    // จัดการ: หา article ไม่เจอ
     @ExceptionHandler(ArticleNotFoundException.class)
     public ResponseEntity<ErrorResponse> handleNotFound(ArticleNotFoundException ex) {
         ErrorResponse response = new ErrorResponse(404, ex.getMessage(), List.of());
-        return ResponseEntity.status(HttpStatus.NOT_FOUND).body(response); // 404
+        return ResponseEntity.status(HttpStatus.NOT_FOUND).body(response);
     }
 
-    // จัดการ: error อื่นๆ ที่ไม่คาดคิด
+    @ExceptionHandler(EmailAlreadyExistsException.class)
+    public ResponseEntity<ErrorResponse> handleEmailExists(EmailAlreadyExistsException ex) {
+        ErrorResponse response = new ErrorResponse(409, ex.getMessage(), List.of());
+        return ResponseEntity.status(HttpStatus.CONFLICT).body(response);
+    }
+
+    @ExceptionHandler(InvalidCredentialsException.class)
+    public ResponseEntity<ErrorResponse> handleInvalidCredentials(InvalidCredentialsException ex) {
+        ErrorResponse response = new ErrorResponse(401, ex.getMessage(), List.of());
+        return ResponseEntity.status(HttpStatus.UNAUTHORIZED).body(response);
+    }
+
     @ExceptionHandler(Exception.class)
     public ResponseEntity<ErrorResponse> handleGeneral(Exception ex) {
         ErrorResponse response = new ErrorResponse(500, "เกิดข้อผิดพลาดภายในระบบ", List.of());
-        return ResponseEntity.status(HttpStatus.INTERNAL_SERVER_ERROR).body(response); // 500
+        return ResponseEntity.status(HttpStatus.INTERNAL_SERVER_ERROR).body(response);
     }
 }

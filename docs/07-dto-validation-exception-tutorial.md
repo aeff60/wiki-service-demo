@@ -1,7 +1,5 @@
 # DTO + Validation + Exception Handling
 
-## ปัญหาที่แก้ในบทนี้
-
 ถ้าไม่มี validation และ exception handling สิ่งที่จะเกิดขึ้น:
 
 ```json

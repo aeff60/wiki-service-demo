@@ -1,8 +1,14 @@
 package com.example.wiki_service.controller;
 
-import java.util.ArrayList;
-import java.util.List;
-
+import com.example.wiki_service.dto.ArticleRequest;
+import com.example.wiki_service.dto.ArticleResponse;
+import com.example.wiki_service.service.ArticleService;
+import io.swagger.v3.oas.annotations.Hidden;
+import io.swagger.v3.oas.annotations.Operation;
+import io.swagger.v3.oas.annotations.responses.ApiResponse;
+import io.swagger.v3.oas.annotations.responses.ApiResponses;
+import io.swagger.v3.oas.annotations.tags.Tag;
+import jakarta.validation.Valid;
 import org.springframework.http.HttpStatus;
 import org.springframework.http.ResponseEntity;
 import org.springframework.web.bind.annotation.DeleteMapping;
@@ -15,76 +21,74 @@ import org.springframework.web.bind.annotation.RequestMapping;
 import org.springframework.web.bind.annotation.RequestParam;
 import org.springframework.web.bind.annotation.RestController;
 
-import com.example.wiki_service.dto.ArticleRequest;
-import com.example.wiki_service.dto.ArticleResponse;
-import com.example.wiki_service.exception.ArticleNotFoundException;
-
-import jakarta.validation.Valid;
+import java.util.List;
 
 @RestController
-@RequestMapping("/api/articles")
+@RequestMapping("/api")
+@Tag(name = "Articles", description = "จัดการบทความ")
 public class ArticleController {
 
-    private final List<ArticleResponse> articles = new ArrayList<>(List.of(
-            new ArticleResponse(1, "Spring Boot คืออะไร", "Framework ของ Java", "Alice"),
-            new ArticleResponse(2, "REST API คืออะไร",   "รูปแบบการออกแบบ API", "Bob"),
-            new ArticleResponse(3, "Java 21 Features",    "Record, Pattern Matching", "Charlie")
-    ));
-    private int nextId = 4;
+    private final ArticleService articleService;
 
-    // GET /api/articles?search=java
-    @GetMapping
-    public ResponseEntity<List<ArticleResponse>> getAll(
-            @RequestParam(required = false) String search) {
-
-        if (search == null) return ResponseEntity.ok(articles);
-
-        List<ArticleResponse> result = articles.stream()
-                .filter(a -> a.getTitle().toLowerCase().contains(search.toLowerCase()))
-                .toList();
-        return ResponseEntity.ok(result);
+    public ArticleController(ArticleService articleService) {
+        this.articleService = articleService;
     }
 
-    // GET /api/articles/{id}
-    @GetMapping("/{id}")
-    public ResponseEntity<ArticleResponse> getById(@PathVariable int id) {
-        return articles.stream()
-                .filter(a -> a.getId() == id)
-                .findFirst()
-                .map(ResponseEntity::ok)
-                .orElseThrow(() -> new ArticleNotFoundException(id)); // โยน exception → GlobalExceptionHandler จัดการ
+    @Operation(summary = "ดึงบทความทั้งหมด")
+    @GetMapping("/articles")
+    public ResponseEntity<List<ArticleResponse>> getArticles() {
+        return ResponseEntity.ok(articleService.getAllArticles());
     }
 
-    // POST /api/articles   — @Valid ตรวจสอบ ArticleRequest ก่อนเข้า method
-    @PostMapping
-    public ResponseEntity<ArticleResponse> create(@Valid @RequestBody ArticleRequest request) {
-        ArticleResponse created = new ArticleResponse(nextId++, request.getTitle(), request.getContent(), request.getAuthor());
-        articles.add(created);
-        return ResponseEntity.status(HttpStatus.CREATED).body(created); // 201
+    @Operation(summary = "ดึงบทความตาม id")
+    @ApiResponses({
+        @ApiResponse(responseCode = "200", description = "พบบทความ"),
+        @ApiResponse(responseCode = "404", description = "ไม่พบบทความ")
+    })
+    @GetMapping("/articles/{id}")
+    public ResponseEntity<ArticleResponse> getArticleById(@PathVariable Long id) {
+        return ResponseEntity.ok(articleService.getArticleById(id));
     }
 
-    // PUT /api/articles/{id}
-    @PutMapping("/{id}")
-    public ResponseEntity<ArticleResponse> update(
-            @PathVariable int id,
-            @Valid @RequestBody ArticleRequest request) {
-
-        for (int i = 0; i < articles.size(); i++) {
-            if (articles.get(i).getId() == id) {
-                ArticleResponse updated = new ArticleResponse(id, request.getTitle(), request.getContent(), request.getAuthor());
-                articles.set(i, updated);
-                return ResponseEntity.ok(updated);
-            }
-        }
-        throw new ArticleNotFoundException(id);
+    @Operation(summary = "ค้นหาบทความตามชื่อ")
+    @GetMapping("/articles/search")
+    public ResponseEntity<List<ArticleResponse>> searchArticles(@RequestParam String title) {
+        return ResponseEntity.ok(articleService.searchArticles(title));
     }
 
-    // DELETE /api/articles/{id}
-    @DeleteMapping("/{id}")
-    public ResponseEntity<Void> delete(@PathVariable int id) {
-        boolean removed = articles.removeIf(a -> a.getId() == id);
-        if (!removed) throw new ArticleNotFoundException(id);
-        return ResponseEntity.noContent().build(); // 204
+    @Operation(summary = "ค้นหาบทความตามชื่อและผู้เขียน")
+    @GetMapping("/articles/searchByAuthor")
+    public ResponseEntity<List<ArticleResponse>> searchArticlesByAuthor(
+            @RequestParam String title,
+            @RequestParam String author) {
+        return ResponseEntity.ok(articleService.searchArticlesByAuthor(title, author));
+    }
+
+    @Operation(summary = "แก้ไขชื่อบทความ")
+    @ApiResponse(responseCode = "200", description = "แก้ไขสำเร็จ")
+    @PutMapping("/updateArticle")
+    public ResponseEntity<ArticleResponse> updateArticle(
+            @RequestParam Long id,
+            @RequestParam String title) {
+        return ResponseEntity.ok(articleService.updateArticle(id, title));
+    }
+
+    @Operation(summary = "ลบบทความตาม id")
+    @Hidden
+    @ApiResponse(responseCode = "204", description = "ลบสำเร็จ")
+    @DeleteMapping("/deleteArticle")
+    public ResponseEntity<Void> deleteArticle(@RequestParam Long id) {
+        articleService.deleteArticle(id);
+        return ResponseEntity.noContent().build();
+    }
+
+    @Operation(summary = "สร้างบทความใหม่")
+    @ApiResponses({
+        @ApiResponse(responseCode = "201", description = "สร้างสำเร็จ"),
+        @ApiResponse(responseCode = "400", description = "ข้อมูลไม่ถูกต้อง")
+    })
+    @PostMapping("/createArticle")
+    public ResponseEntity<ArticleResponse> createArticle(@Valid @RequestBody ArticleRequest request) {
+        return ResponseEntity.status(HttpStatus.CREATED).body(articleService.createArticle(request));
     }
 }
-
